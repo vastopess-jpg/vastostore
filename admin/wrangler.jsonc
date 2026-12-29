@@ -4,5 +4,5 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },
   // نفس الـ ID تاع الموقع الرئيسي: هذا هو الربط بيناتهم
-  "kv_namespaces": [{ "binding": "DB", "id": "PUT_KV_ID_HERE" }]
+  "kv_namespaces": [{ "binding": "DB", "id": "ee465d3a62154e27bb3fb2e027328a3b" }]
 }
