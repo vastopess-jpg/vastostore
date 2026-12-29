@@ -7,6 +7,17 @@ export default {
     const { pathname } = new URL(req.url);
     if (pathname === '/api/config' && req.method === 'GET')
       return json(await env.DB.get('settings', 'json') || {});
+    if (pathname === '/api/gallery' && req.method === 'GET')
+      return json(await env.DB.get('gallery', 'json') || []);
+    if (pathname.startsWith('/api/img/') && req.method === 'GET') {
+      const id = pathname.slice(9);
+      if (!/^[a-z0-9-]{8,60}$/.test(id)) return new Response('Not found', { status: 404 });
+      const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(await env.DB.get('img:' + id) || '');
+      if (!m) return new Response('Not found', { status: 404 });
+      const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(bytes, { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=31536000, immutable' } });
+    }
     if (pathname === '/api/order' && req.method === 'POST') {
       const key = 'rl:order:' + (req.headers.get('cf-connecting-ip') || 'local');
       const count = Number(await env.DB.get(key)) || 0;

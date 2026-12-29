@@ -1,42 +1,109 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VASTO Admin</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0 auto;max-width:800px;padding:20px;background:#000;color:#eef1fa;font-family:Tahoma,sans-serif;line-height:1.7}
-h1{color:#12d8ff}input,select,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #8b2cff;background:#0b0b12;color:#fff}input{width:100%;margin-bottom:10px}button{cursor:pointer}
-article{border:1px solid #1e7bff;border-radius:14px;padding:14px;margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}[hidden]{display:none}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0 auto;max-width:980px;padding:16px;background:#000;color:#eef1fa;font-family:Tahoma,sans-serif;line-height:1.7}
+h1{color:#12d8ff;margin:.2em 0}h2{margin:.6em 0 .3em}input,select,textarea,button{font:inherit;padding:9px;border-radius:10px;border:1px solid #8b2cff;background:#0b0b12;color:#fff}
+input,textarea,select{width:100%;margin-bottom:8px}input[type=color]{padding:2px;height:40px;width:70px;margin:0}input[type=checkbox]{width:auto}button{cursor:pointer}button.p{background:linear-gradient(100deg,#12d8ff,#8b2cff);border:0;font-weight:700}
+article,.card{border:1px solid #1e7bff;border-radius:14px;padding:12px;margin:10px 0;overflow-wrap:anywhere}article{white-space:pre-wrap}[hidden]{display:none!important}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;position:sticky;top:0;background:#000;padding:6px 0;z-index:5}.tabs button[aria-pressed=true]{background:#8b2cff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.grid>*{margin:0}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>label{display:flex;gap:8px;align-items:center}
+.occ{padding:14px 6px;font-size:15px}.occ[aria-pressed=true]{background:#18c06a;border-color:#18c06a}small{color:#a7adc4}
+#bar{position:sticky;bottom:0;background:#000e;padding:10px 0;display:flex;gap:10px;align-items:center}#msg{margin:0}
+.g{display:grid;grid-template-columns:90px 1fr;gap:10px}.g img{width:90px;height:90px;object-fit:contain;background:#111;border-radius:10px}
 </style></head><body>
 <h1>VASTO Admin</h1><p id="msg" role="status"></p>
-<form id="login" hidden><input id="pass" type="password" placeholder="كلمة السر" required autocomplete="current-password"><button>دخول</button></form>
+<form id="login" hidden><input id="pass" type="password" placeholder="كلمة السر" required autocomplete="current-password"><button class="p">دخول</button></form>
 <main id="panel" hidden>
-<form id="settings"><h2>الإعدادات</h2><input id="contact" type="url" dir="ltr" placeholder="https://discord.gg/..."><input id="notice" maxlength="300" placeholder="إعلان يظهر في الموقع (اختياري)"><button>حفظ</button></form>
-<h2>الطلبات</h2><button id="refresh">تحديث</button> <button id="logout">خروج</button><div id="orders"></div>
+<div class="tabs" id="tabs"></div>
+<section data-t="orders"><button id="refresh">تحديث</button> <button id="logout">خروج</button><div id="orders"></div></section>
+<section data-t="occ" hidden><h2>المناسبات والأجواء</h2><small>اضغط على مناسبة: تشتغل في الموقع بعد الحفظ (ثلج، شجر، نار، خرفان، زهور...). اضغط ثانية لإيقافها.</small><div class="grid" id="occs"></div>
+<label class="row"><input type="checkbox" id="themeColors"> خلي المناسبة تغيّر ألوان الموقع</label></section>
+<section data-t="look" hidden><h2>الألوان</h2><div class="grid" id="colors"></div><button id="resetColors">رجوع للألوان الأصلية</button>
+<h2>الخط</h2><select id="font"></select><h2>الماوس</h2><label class="row"><input type="checkbox" id="cursor"> ماوس مخصص (لوغو سلس)</label>
+<h2>إعلان في أعلى الموقع</h2><input id="notice" maxlength="300" placeholder="اتركه فارغ لإخفائه"></section>
+<section data-t="texts" hidden><h2>العناوين والنصوص</h2><small>اتركه فارغ باش يبقى النص الأصلي. في العنوان الكبير، آخر سطر ياخذ لون التدرج.</small><div id="texts"></div></section>
+<section data-t="contact" hidden><h2>التواصل</h2><small>الأرقام والإيميل عادي، الروابط لازم تبدأ بـ https://</small><div id="contacts"></div></section>
+<section data-t="gallery" hidden><h2>التصاميم</h2><div class="card"><label>رابط الموقع الرئيسي (للمعاينة فقط)<input id="storeUrl" dir="ltr" placeholder="https://vasto-store.xxx.workers.dev"></label>
+<label>أضف صورة جديدة <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label></div><div id="gal"></div><button class="p" id="saveGal">حفظ التصاميم</button></section>
+<div id="bar"><button class="p" id="save">حفظ الإعدادات</button><small>تظهر في الموقع بعد دقيقة تقريباً</small></div>
 </main>
 <script>
-const $=s=>document.querySelector(s);
-const say=t=>$('#msg').textContent=t;
-const view=ok=>{$('#panel').hidden=!ok;$('#login').hidden=ok};
+const TX=[{"k": "t1", "ar": "الرئيسية", "en": "Home"}, {"k": "t2", "ar": "الخدمات", "en": "Services"}, {"k": "t3", "ar": "نماذج التصميم", "en": "Designer"}, {"k": "t4", "ar": "كيف نعمل؟", "en": "How it works"}, {"k": "t5", "ar": "اطلب خدمة", "en": "Request"}, {"k": "t6", "ar": "استوديو التصميم والبرمجة", "en": "DESIGN & DEVELOPMENT STUDIO"}, {"k": "t7", "ar": "تصميم، برمجة، بوتات ديسكورد، مواقع إلكترونية وخدمات SA-MP — كل شيء حسب طلبك.", "en": "Design, development, Discord bots, websites and SA-MP services — made to order."}, {"k": "t8", "ar": "اطلب مشروعك", "en": "Start a project"}, {"k": "t9", "ar": "اكتشف الخدمات", "en": "Explore services"}, {"k": "t10", "ar": "ماذا نقدم؟", "en": "WHAT WE OFFER"}, {"k": "t11", "ar": "خدمات VASTO Store", "en": "VASTO Store Services"}, {"k": "t12", "ar": "اختر الخدمة، وأرسل تفاصيل فكرتك لنحضّر لك عرضاً مناسباً.", "en": "Choose a service and tell us about your idea."}, {"k": "t13", "ar": "الكل", "en": "All"}, {"k": "t14", "ar": "ديسكورد", "en": "Discord"}, {"k": "t15", "ar": "SA-MP", "en": "SA-MP"}, {"k": "t16", "ar": "تصميم ومواقع", "en": "Design & Web"}, {"k": "t17", "ar": "التصميم والديزاين", "en": "Graphic Design"}, {"k": "t18", "ar": "شعارات، هويات بصرية، بانرات، صور مصغّرة، منشورات وتصاميم للسوشيال ميديا.", "en": "Logos, visual identities, banners, thumbnails, posts and social media graphics."}, {"k": "t19", "ar": "اطلب هذه الخدمة", "en": "Order this service"}, {"k": "t20", "ar": "برمجة SA-MP", "en": "SA-MP Development"}, {"k": "t21", "ar": "سكربتات وأنظمة مخصّصة لسيرفرات SA-MP حسب احتياج مشروعك.", "en": "Custom scripts and systems for SA-MP servers, tailored to your project."}, {"k": "t22", "ar": "اطلب هذه الخدمة", "en": "Order this service"}, {"k": "t23", "ar": "بوتات Discord حسب الطلب", "en": "Custom Discord Bots"}, {"k": "t24", "ar": "بوتات إدارة، حماية، تذاكر، تقديمات، سجلات، أوامر Slash وأنظمة خاصة.", "en": "Moderation, security, tickets, applications, logs, slash commands and custom systems."}, {"k": "t25", "ar": "اطلب هذه الخدمة", "en": "Order this service"}, {"k": "t26", "ar": "إنشاء مواقع إلكترونية", "en": "Website Development"}, {"k": "t27", "ar": "مواقع تعريفية ومتاجر ولوحات تحكم، بتصميم متجاوب للهاتف والكمبيوتر.", "en": "Business websites, stores and dashboards, responsive on mobile and desktop."}, {"k": "t28", "ar": "اطلب هذه الخدمة", "en": "Order this service"}, {"k": "t29", "ar": "إعداد سيرفر Discord من الصفر", "en": "Discord Server Setup"}, {"k": "t30", "ar": "إعداد الرتب والقنوات والصلاحيات والبوتات، مع نسخة احتياطية للإعدادات المتفق عليها.", "en": "Roles, channels, permissions and bots, with a backup of agreed server configuration."}, {"k": "t31", "ar": "اطلب هذه الخدمة", "en": "Order this service"}, {"k": "t32", "ar": "SA-MP Dev Mods", "en": "SA-MP Dev Mods"}, {"k": "t33", "ar": "تعديلات ومودات وإضافات تطويرية للسيرفر حسب المواصفات المطلوبة.", "en": "Server modifications, mods and development add-ons based on your specifications."}, {"k": "t34", "ar": "اطلب هذه الخدمة", "en": "Order this service"}, {"k": "t35", "ar": "خدمات Discord الرقمية", "en": "Discord Digital Services"}, {"k": "t36", "ar": "مساعدة بخصوص Nitro وServer Boosts عبر وسائل رسمية ومصرّح بها فقط. لا نطلب كلمة مرور حسابك أو رمز الدخول.", "en": "Help with Nitro and Server Boosts through official, authorized methods only. We never ask for your password or login code."}, {"k": "t37", "ar": "اطلب هذه الخدمة", "en": "Order this service"}, {"k": "t38", "ar": "لوغوهات، بانرات، أفاتارات وصور متحركة. اضغط على أي نموذج لتكبيره.", "en": "Logos, banners, avatars and animated images. Tap a sample to enlarge it."}, {"k": "t39", "ar": "اطلب تصميمك", "en": "Order your design"}, {"k": "t40", "ar": "بانر متحرك", "en": "Animated banner"}, {"k": "t41", "ar": "أفاتار متحرك", "en": "Animated avatar"}, {"k": "t42", "ar": "خلفية", "en": "Background"}, {"k": "t43", "ar": "لوغو ستريمر", "en": "Streamer logo"}, {"k": "t44", "ar": "لوغو ماسكوت", "en": "Mascot logo"}, {"k": "t45", "ar": "لوغو سيرفر RP", "en": "RP server logo"}, {"k": "t46", "ar": "لوغو Vortex City", "en": "Vortex City logo"}, {"k": "t47", "ar": "لوغو ملكي", "en": "Crown logo"}, {"k": "t48", "ar": "إغلاق", "en": "Close"}, {"k": "t49", "ar": "طريقة العمل", "en": "OUR PROCESS"}, {"k": "t50", "ar": "من الفكرة إلى التسليم", "en": "From idea to delivery"}, {"k": "t51", "ar": "أرسل طلبك", "en": "Send your request"}, {"k": "t52", "ar": "حدد الخدمة واشرح فكرتك والمتطلبات.", "en": "Choose a service and describe your requirements."}, {"k": "t53", "ar": "الاتفاق والتخطيط", "en": "Plan & agree"}, {"k": "t54", "ar": "نراجع التفاصيل والمدة والتكلفة قبل البدء.", "en": "We confirm scope, timeline and price before starting."}, {"k": "t55", "ar": "التنفيذ والتسليم", "en": "Build & deliver"}, {"k": "t56", "ar": "ننفذ المشروع ونسلّم الملفات أو الخدمة المتفق عليها.", "en": "We build and deliver the agreed files or service."}, {"k": "t57", "ar": "ابدأ الآن", "en": "GET STARTED"}, {"k": "t58", "ar": "اطلب خدمتك", "en": "Request a service"}, {"k": "t59", "ar": "املأ التفاصيل، ثم انسخ الطلب وأرسله إلى VASTO Store إلينا.", "en": "Fill in the details, then copy your request and send it to VASTO Store to us."}, {"k": "t60", "ar": "الاسم أو اسم المستخدم", "en": "Name or username"}, {"k": "t61", "ar": "الخدمة المطلوبة", "en": "Service"}, {"k": "t62", "ar": "تفاصيل المشروع", "en": "Project details"}, {"k": "t63", "ar": "إنشاء ملخص الطلب", "en": "Generate request summary"}, {"k": "t64", "ar": "نسخ الطلب", "en": "Copy request"}, {"k": "t65", "ar": "إرسال الطلب", "en": "Send request"}, {"k": "t66", "ar": "تصميم وبرمجة حسب الطلب.", "en": "Design and development made to order."}];
+const OCC=[['christmas','🎄 الكريسماس'],['winter','❄️ الشتاء'],['halloween','🎃 الهالوين'],['eid_adha','🐑 عيد الأضحى'],['eid_fitr','🎁 عيد الفطر'],['ramadan','🏮 رمضان'],['spring','🌸 الربيع'],['newyear','🎆 رأس السنة'],['valentine','❤️ فالنتاين']];
+const COL=[['c','لون أساسي (سماوي)','#12d8ff'],['b','أزرق','#1e7bff'],['v','بنفسجي','#8b2cff'],['m','وردي','#e63cff'],['t','لون الكتابة','#eef1fa'],['mu','كتابة ثانوية','#a7adc4'],['bg','الخلفية','#000000']];
+const FONTS=['Alexandria','Cairo','Tajawal','Almarai','Changa','Reem Kufi','Amiri','Lalezar'];
+const CT=[['whatsapp','واتساب (الرقم مع رمز الدولة)','+213...'],['gmail','Gmail','name@gmail.com'],['discord','Discord','https://discord.gg/...'],['telegram','Telegram','https://t.me/...'],['tiktok','TikTok','https://tiktok.com/@...'],['instagram','Instagram','https://instagram.com/...'],['youtube','YouTube','https://youtube.com/@...'],['twitter','X / Twitter','https://x.com/...']];
+const DEF=[['/img/img3.webp','بانر متحرك','Animated banner','big'],['/img/img4.webp','أفاتار متحرك','Animated avatar'],['/img/img5.webp','خلفية','Background'],['/img/img6.webp','لوغو ستريمر','Streamer logo'],['/img/img7.webp','لوغو ماسكوت','Mascot logo'],['/img/img8.webp','لوغو سيرفر RP','RP server logo'],['/img/img9.webp','لوغو Vortex City','Vortex City logo'],['/img/img10.webp','لوغو ملكي','Crown logo']].map(([src,ar,en,size])=>({src,ar,en,price:'',descAr:'',descEn:'',size:size||'small',dl:false}));
+const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t,view=ok=>{$('#panel').hidden=!ok;$('#login').hidden=ok};
+let S={colors:{},texts:{},contacts:{}},G=[];
 async function api(path,method='GET',body){
   const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json'},body:body&&JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
-  if(!r.ok){if(r.status===401)view(false);throw new Error({password:'كلمة السر غالطة',limit:'محاولات بزاف، استنى 10 دقايق',auth:'',contact:'الرابط لازم يبدأ بـ https://'}[d.error]??'خطأ: '+(d.error||r.status))}
+  if(!r.ok){if(r.status===401)view(false);throw new Error({password:'كلمة السر غالطة',limit:'محاولات بزاف، استنى 10 دقايق',auth:'',whatsapp:'رقم الواتساب غير صحيح',gmail:'الإيميل غير صحيح',image:'الصورة غير مقبولة أو كبيرة بزاف',gallery:'خطأ في التصاميم'}[d.error]??(['discord','telegram','tiktok','instagram','youtube','twitter'].includes(d.error)?'الرابط لازم يبدأ بـ https://':'خطأ: '+(d.error||r.status)))}
   return d;
 }
 const run=f=>async e=>{e?.preventDefault();say('');try{await f()}catch(x){say(x.message)}};
-const el=(tag,t)=>{const x=document.createElement(tag);x.textContent=t;return x};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const inp=(ph,val,fn,dir)=>{const i=el('input');i.placeholder=ph;i.value=val||'';if(dir)i.dir=dir;i.oninput=()=>fn(i.value);return i};
+/* tabs */
+const TABS=[['orders','الطلبات'],['occ','المناسبات'],['look','المظهر'],['texts','النصوص'],['contact','التواصل'],['gallery','التصاميم']];
+function tab(n){document.querySelectorAll('[data-t]').forEach(s=>s.hidden=s.dataset.t!==n);$('#tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===n));$('#bar').hidden=n==='orders'||n==='gallery'}
+$('#tabs').replaceChildren(...TABS.map(([n,t])=>{const b=el('button',t);b.dataset.n=n;b.onclick=()=>tab(n);return b}));
+/* orders */
 async function orders(){
   const list=await api('orders');
   $('#orders').replaceChildren(...(list.length?list.map(o=>{
     const a=el('article',`${o.name} — ${o.service}\n${new Date(o.date).toLocaleString('ar-DZ')}\n${o.details}\n`);
-    const s=document.createElement('select');
+    const s=document.createElement('select');s.style.width='auto';
     for(const [v,t] of [['new','جديد'],['doing','قيد الإنجاز'],['done','مكتمل']])s.add(new Option(t,v,false,v===o.status));
     s.onchange=run(async()=>{await api('order','PATCH',{id:o.id,status:s.value});say('تم الحفظ')});
     const d=el('button','حذف');let sure=false;
     d.onclick=run(async()=>{if(!sure){sure=true;d.textContent='اضغط مرة أخرى للتأكيد';return}await api('order','DELETE',{id:o.id});a.remove()});
     a.append(s,' ',d);return a}):[el('p','ما كاش طلبات')]));
 }
-async function load(){const s=await api('settings');view(true);$('#contact').value=s.contact||'';$('#notice').value=s.notice||'';await orders()}
+/* settings UI */
+function drawOcc(){$('#occs').replaceChildren(...OCC.map(([k,t])=>{const b=el('button',t,'occ');b.type='button';b.setAttribute('aria-pressed',S.theme===k);b.onclick=()=>{S.theme=S.theme===k?'':k;drawOcc()};return b}))}
+function drawColors(){$('#colors').replaceChildren(...COL.map(([k,t,d])=>{const l=el('label',t),i=el('input');i.type='color';i.value=S.colors[k]||d;i.oninput=()=>S.colors[k]=i.value;l.append(document.createElement('br'),i);return l}))}
+function drawTexts(){$('#texts').replaceChildren(...TX.map(t=>{const c=el('div',null,'card');c.append(el('small','النص الأصلي: '+t.ar.replace(/\n/g,' / ')));
+  const o=S.texts[t.k]||(S.texts[t.k]={ar:'',en:''});
+  const mk=(ph,key)=>{const a=document.createElement('textarea');a.rows=t.ar.length>60?3:1;a.placeholder=ph;a.value=o[key]||'';a.oninput=()=>o[key]=a.value;return a};
+  c.append(mk('عربي: '+t.ar,'ar'),mk('English: '+t.en,'en'));return c}))}
+function drawContacts(){S.contacts=S.contacts||{};$('#contacts').replaceChildren(...CT.map(([k,t,p])=>{const l=el('label',t);l.append(inp(p,S.contacts[k],v=>S.contacts[k]=v,'ltr'));return l}))}
+function drawLook(){$('#font').replaceChildren(new Option('الخط الأصلي',''),...FONTS.map(f=>new Option(f,f)));$('#font').value=S.font||'';$('#cursor').checked=S.cursor!==false;$('#notice').value=S.notice||'';$('#themeColors').checked=S.themeColors!==false}
+$('#font').onchange=()=>S.font=$('#font').value;$('#cursor').onchange=()=>S.cursor=$('#cursor').checked;$('#notice').oninput=()=>S.notice=$('#notice').value;$('#themeColors').onchange=()=>S.themeColors=$('#themeColors').checked;
+$('#resetColors').onclick=()=>{S.colors={};drawColors()};
+/* gallery */
+const base=()=>($('#storeUrl').value||localStorage.storeUrl||'').replace(/\/$/,'');
+$('#storeUrl').oninput=()=>{localStorage.storeUrl=$('#storeUrl').value;drawGal()};
+function drawGal(){
+  $('#gal').replaceChildren(...G.map((w,i)=>{
+    const c=el('div',null,'card g'),im=new Image();im.src=base()+w.src;
+    const f=el('div');
+    const mv=(d)=>{const j=i+d;if(j<0||j>=G.length)return;[G[i],G[j]]=[G[j],G[i]];drawGal()};
+    const sz=document.createElement('select');sz.add(new Option('مربع صغير','small'));sz.add(new Option('مربع كبير','big'));sz.value=w.size;sz.onchange=()=>w.size=sz.value;
+    const dl=document.createElement('input');dl.type='checkbox';dl.checked=!!w.dl;dl.onchange=()=>w.dl=dl.checked;
+    const dll=el('label','السماح بالتحميل ');dll.className='row';dll.append(dl);
+    const up=el('button','↑'),dn=el('button','↓'),rm=el('button','حذف');up.onclick=()=>mv(-1);dn.onclick=()=>mv(1);rm.onclick=()=>{G.splice(i,1);drawGal()};
+    for(const b of [up,dn,rm])b.type='button';
+    f.append(inp('الاسم بالعربي',w.ar,v=>w.ar=v),inp('Name (EN)',w.en,v=>w.en=v,'ltr'),inp('السعر مثلاً: 10$ أو 1500 دج',w.price,v=>w.price=v),inp('وصف بالعربي',w.descAr,v=>w.descAr=v),inp('Description (EN)',w.descEn,v=>w.descEn=v,'ltr'));
+    const r=el('div',null,'row');r.append(sz,dll,up,dn,rm);f.append(r);c.append(im,f);return c}));
+}
+function shrink(file){return new Promise((ok,no)=>{
+  const fr=new FileReader();fr.onerror=no;fr.onload=()=>{
+    if(file.type==='image/gif'||file.size<1.5e6)return file.size>4.5e6?no(new Error('الصورة كبيرة بزاف (أكثر من 4.5MB)')):ok(fr.result);
+    const im=new Image();im.onerror=no;im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/webp',.85))};im.src=fr.result};
+  fr.readAsDataURL(file)})}
+$('#file').onchange=run(async()=>{
+  for(const f of $('#file').files){say('نرفع '+f.name+'...');const data=await shrink(f);const r=await api('upload','POST',{data});
+    G.push({src:r.src,ar:f.name.replace(/\.\w+$/,''),en:'',price:'',descAr:'',descEn:'',size:'small',dl:false})}
+  $('#file').value='';drawGal();say('تم الرفع، لا تنسى زر حفظ التصاميم')});
+$('#saveGal').onclick=run(async()=>{await api('gallery','PUT',{items:G});say('تم حفظ التصاميم')});
+$('#save').onclick=run(async()=>{await api('settings','PUT',S);say('تم الحفظ (يبان في الموقع بعد دقيقة تقريباً)')});
+async function load(){
+  S=await api('settings');S.colors??={};S.texts??={};S.contacts??={};
+  const g=await api('gallery');G=g.length?g:structuredClone(DEF);
+  view(true);$('#storeUrl').value=localStorage.storeUrl||'';drawOcc();drawColors();drawLook();drawTexts();drawContacts();drawGal();tab('orders');await orders()}
 $('#login').onsubmit=run(async()=>{await api('login','POST',{password:$('#pass').value});$('#pass').value='';await load()});
-$('#settings').onsubmit=run(async()=>{await api('settings','PUT',{contact:$('#contact').value,notice:$('#notice').value});say('تم الحفظ (يبان في الموقع بعد دقيقة تقريباً)')});
 $('#refresh').onclick=run(orders);
 $('#logout').onclick=run(async()=>{await api('logout','POST');view(false)});
 run(load)();

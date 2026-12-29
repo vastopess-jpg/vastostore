@@ -3,5 +3,5 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },
-  "kv_namespaces": [{ "binding": "DB", "id": "ee465d3a62154e27bb3fb2e027328a3b" }]
+  "kv_namespaces": [{ "binding": "DB", "id": "PUT_KV_ID_HERE" }]
 }
