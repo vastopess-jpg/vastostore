@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>VASTO Admin</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0 auto;max-width:800px;padding:20px;background:#000;color:#eef1fa;font-family:Tahoma,sans-serif;line-height:1.7}
+h1{color:#12d8ff}input,select,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #8b2cff;background:#0b0b12;color:#fff}input{width:100%;margin-bottom:10px}button{cursor:pointer}
+article{border:1px solid #1e7bff;border-radius:14px;padding:14px;margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}[hidden]{display:none}
+</style></head><body>
+<h1>VASTO Admin</h1><p id="msg" role="status"></p>
+<form id="login" hidden><input id="pass" type="password" placeholder="كلمة السر" required autocomplete="current-password"><button>دخول</button></form>
+<main id="panel" hidden>
+<form id="settings"><h2>الإعدادات</h2><input id="contact" type="url" dir="ltr" placeholder="https://discord.gg/..."><input id="notice" maxlength="300" placeholder="إعلان يظهر في الموقع (اختياري)"><button>حفظ</button></form>
+<h2>الطلبات</h2><button id="refresh">تحديث</button> <button id="logout">خروج</button><div id="orders"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const say=t=>$('#msg').textContent=t;
+const view=ok=>{$('#panel').hidden=!ok;$('#login').hidden=ok};
+async function api(path,method='GET',body){
+  const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json'},body:body&&JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status===401)view(false);throw new Error({password:'كلمة السر غالطة',limit:'محاولات بزاف، استنى 10 دقايق',auth:'',contact:'الرابط لازم يبدأ بـ https://'}[d.error]??'خطأ: '+(d.error||r.status))}
+  return d;
+}
+const run=f=>async e=>{e?.preventDefault();say('');try{await f()}catch(x){say(x.message)}};
+const el=(tag,t)=>{const x=document.createElement(tag);x.textContent=t;return x};
+async function orders(){
+  const list=await api('orders');
+  $('#orders').replaceChildren(...(list.length?list.map(o=>{
+    const a=el('article',`${o.name} — ${o.service}\n${new Date(o.date).toLocaleString('ar-DZ')}\n${o.details}\n`);
+    const s=document.createElement('select');
+    for(const [v,t] of [['new','جديد'],['doing','قيد الإنجاز'],['done','مكتمل']])s.add(new Option(t,v,false,v===o.status));
+    s.onchange=run(async()=>{await api('order','PATCH',{id:o.id,status:s.value});say('تم الحفظ')});
+    const d=el('button','حذف');let sure=false;
+    d.onclick=run(async()=>{if(!sure){sure=true;d.textContent='اضغط مرة أخرى للتأكيد';return}await api('order','DELETE',{id:o.id});a.remove()});
+    a.append(s,' ',d);return a}):[el('p','ما كاش طلبات')]));
+}
+async function load(){const s=await api('settings');view(true);$('#contact').value=s.contact||'';$('#notice').value=s.notice||'';await orders()}
+$('#login').onsubmit=run(async()=>{await api('login','POST',{password:$('#pass').value});$('#pass').value='';await load()});
+$('#settings').onsubmit=run(async()=>{await api('settings','PUT',{contact:$('#contact').value,notice:$('#notice').value});say('تم الحفظ (يبان في الموقع بعد دقيقة تقريباً)')});
+$('#refresh').onclick=run(orders);
+$('#logout').onclick=run(async()=>{await api('logout','POST');view(false)});
+run(load)();
+</script></body></html>
